@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Il mio armadio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#8c4a2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Armadio">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#faf7f2;--card:#fff;--text:#2b2622;--muted:#8a8178;--accent:#8c4a2f;--accent-t:#fff;--line:#e8e1d8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#191614;--card:#26211e;--text:#f1ebe4;--muted:#9c9389;--accent:#d98a62;--accent-t:#1c1410;--line:#3a332e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#191614;--card:#26211e;--text:#f1ebe4;--muted:#9c9389;--accent:#d98a62;--accent-t:#1c1410;--line:#3a332e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:90px}
+header{padding:18px 16px 8px}
+h1{margin:0;font-size:1.5rem;font-weight:700}
+nav{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);padding:9px 14px;border-radius:999px;font-size:.95rem}
+nav button.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+nav .n{opacity:.7;margin-left:4px;font-size:.8rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:12px 16px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;padding:0;color:inherit;font:inherit}
+.ph{aspect-ratio:3/4;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:2.5rem}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{padding:8px 10px}.meta b{display:block;font-size:.95rem}.meta span{color:var(--muted);font-size:.8rem}
+.empty{color:var(--muted);text-align:center;padding:50px 24px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-t);border:0;border-radius:999px;padding:15px 22px;font-size:1rem;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.bar{padding:6px 16px}.bar button{width:100%}
+.btn{border:0;background:var(--accent);color:var(--accent-t);padding:13px;border-radius:12px;font-size:1rem;font-weight:600}
+.btn.alt{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.btn.del{background:transparent;color:#c0392b;border:1px solid var(--line)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:20}
+.sheet.show{display:flex}
+.panel{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.panel img{width:100%;max-height:40vh;object-fit:contain;border-radius:12px;background:var(--line)}
+.panel h2{margin:0;font-size:1.2rem}
+.row{display:flex;gap:8px}.row>*{flex:1}
+input[type=text]{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem}
+label.pick{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:14px;color:var(--muted);overflow:hidden;cursor:pointer}
+label.pick img{max-height:100%}
+small{color:var(--muted)}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:.9rem;z-index:40;display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:4px 16px}.panel .chips{padding:0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 13px;border-radius:999px;font-size:.88rem}.chip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.sec b{font-size:1.05rem}.sec .btn{padding:9px 14px;font-size:.9rem}
+.tag{display:inline-block;margin-left:6px;font-size:.72rem;color:var(--accent)}
+
+.auth{max-width:380px;margin:12vh auto 0;padding:0 20px;display:none}
+.auth h1{margin-bottom:6px}.auth p{color:var(--muted);margin:0 0 16px}.auth input{margin-bottom:10px}
+.top{display:flex;gap:6px;padding:0 16px 6px;flex-wrap:wrap}.top button{border:0;background:none;color:var(--muted);font-size:.82rem;padding:4px 6px;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<div class="auth" id="auth">
+  <h1>👗 Il mio armadio</h1><p>Accedi per ritrovare i tuoi capi su ogni dispositivo.</p>
+  <input type="text" id="em" placeholder="Email" autocomplete="email" inputmode="email">
+  <input type="password" id="pw" placeholder="Password (min. 6 caratteri)" autocomplete="current-password" style="width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem;margin-bottom:10px">
+  <div class="row"><button class="btn" id="login">Accedi</button><button class="btn alt" id="signup">Crea account</button></div>
+</div>
+
+<div id="app" style="display:none">
+  <header><h1>👗 Il mio armadio</h1></header>
+  <div class="top"><button id="exp">Esporta backup</button><button id="imp">Importa backup</button><button id="out">Esci</button><input type="file" id="impf" accept="application/json" hidden></div>
+  <nav id="nav"></nav>
+  <div id="chips" class="chips"></div>
+  <main id="list" class="grid"></main>
+  <button class="fab" id="add">＋ Nuovo capo</button>
+</div>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://xspnmhrrnlaqljxziecb.supabase.co';
+const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
+const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
+let items=[],tab='global',cat='',user=null,tt=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pname=id=>(PLACES.find(p=>p.id===id)||{name:id}).name;
+const cname=id=>(CATS.find(c=>c.id===id)||{name:''}).name;
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',7000)}
+async function run(p){try{const r=await p;if(r.error){toast('Errore: '+r.error.message);await load();return null}return r}catch(e){toast('Errore di rete: '+e.message);await load();return null}}
+async function load(){
+  try{const {data,error}=await sb.from('items').select('*').order('created_at',{ascending:false});
+    if(error)throw error;items=data||[];render()}catch(e){toast('Impossibile caricare i capi: '+e.message)}
+}
+async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from('items').update(patch).eq('id',it.id))}
+
+/* ---- accesso ---- */
+function setUser(u){
+  if((u&&u.id)===(user&&user.id))return;
+  user=u;$('#auth').style.display=u?'none':'block';$('#app').style.display=u?'block':'none';
+  if(u)setTimeout(load,0);else items=[];
+}
+sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
+sb.auth.getSession().then(({data})=>setUser(data.session&&data.session.user));
+$('#login').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)toast('Accesso non riuscito: '+error.message)};
+$('#signup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('#em').value.trim(),password:$('#pw').value});
+  if(error)toast('Registrazione non riuscita: '+error.message);else if(!data.session)toast('Controlla la tua email e conferma l’indirizzo, poi accedi.')};
+$('#out').onclick=()=>sb.auth.signOut();
+
+/* ---- interfaccia ---- */
+function chipsHtml(sel,attr){return CATS.map(c=>`<button class="chip ${c.id===sel?'on':''}" ${attr}="${c.id}">${c.name}</button>`).join('')}
+const card=i=>`<button class="item" data-id="${i.id}"><div class="ph">${i.photo?`<img src="${i.photo}" alt="">`:'👕'}</div><div class="meta"><b>${esc(i.name)}</b><span>${i.cat?esc(cname(i.cat)):'&nbsp;'}</span></div></button>`;
+function render(){
+  const tabs=[...PLACES,{id:'laundry',name:'Cesto',icon:'🧼'}];
+  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t.id}" class="${t.id===tab?'on':''}">${t.icon} ${esc(t.name)}<span class="n">${items.filter(i=>i.loc===t.id).length}</span></button>`).join('');
+  $('#chips').innerHTML=tab==='laundry'?'':chipsHtml(cat,'data-c');
+  let h='';
+  if(tab==='laundry'){
+    const l=items.filter(i=>i.loc==='laundry');
+    PLACES.forEach(p=>{const g=l.filter(i=>(i.from_loc||'global')===p.id);if(!g.length)return;
+      h+=`<div class="sec"><b>Da ${esc(p.name)} (${g.length})</b><button class="btn" data-empty="${p.id}">Svuota</button></div>`+g.map(card).join('')});
+    if(!h)h='<div class="empty" style="grid-column:1/-1">Il cesto è vuoto.</div>';
+  }else{
+    const l=items.filter(i=>i.loc===tab&&(!cat||i.cat===cat));
+    h=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">Nessun capo qui.</div>';
+  }
+  $('#list').innerHTML=h;
+}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render()}};
+$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;render()}};
+$('#list').onclick=async e=>{
+  const em=e.target.closest('[data-empty]');
+  if(em){const p=em.dataset.empty;const g=items.filter(i=>i.loc==='laundry'&&(i.from_loc||'global')===p);
+    g.forEach(i=>{i.loc=p;i.from_loc=null});render();
+    await run(sb.from('items').update({loc:p,from_loc:null}).in('id',g.map(i=>i.id)));return}
+  const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
+$('#add').onclick=openAdd;
+
+function show(h){$('#panel').innerHTML=h;$('#sheet').classList.add('show')}
+function hide(){$('#sheet').classList.remove('show')}
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')hide()};
+
+function openItem(id){
+  const it=items.find(i=>i.id===id);if(!it)return;
+  const btns=it.loc==='laundry'
+    ?`<button class="btn" data-a="back">✓ Lavato: rimetti in ${esc(pname(it.from_loc||'global'))}</button>`
+    :`<small>Sposta in:</small><div class="row">`+PLACES.filter(p=>p.id!==it.loc).map(p=>`<button class="btn alt" data-a="mv" data-p="${p.id}">${esc(p.name)}</button>`).join('')+`</div><button class="btn" data-a="wash">🧼 Nel cesto</button>`;
+  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
+  $('#panel').onclick=async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.k!==undefined){hide();await upd(it,{cat:b.dataset.k});return}
+    const a=b.dataset.a;if(!a)return;
+    if(a==='del'){
+      if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tocca ancora per eliminare';return}
+      hide();items=items.filter(x=>x.id!==id);render();await run(sb.from('items').delete().eq('id',id));return}
+    hide();
+    if(a==='mv')await upd(it,{loc:b.dataset.p,from_loc:null});
+    else if(a==='wash')await upd(it,{from_loc:it.loc,loc:'laundry'});
+    else if(a==='back')await upd(it,{loc:it.from_loc||'global',from_loc:null});
+  };
+}
+
+function resize(file){return new Promise(res=>{
+  const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
+    const m=560,s=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.65))};
+    img.onerror=()=>res(null);img.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(file)})}
+
+function openAdd(){
+  let photo=null,nc='';
+  show(`<h2>Nuovo capo</h2><label class="pick" id="pk"><span>📷 Scatta o scegli una foto</span><input id="f" type="file" accept="image/*" hidden></label><input type="text" id="nm" placeholder="Nome (es. Maglione blu)"><div class="chips" id="nc">${chipsHtml('','data-k')}</div><small>Il capo va nell’armadio globale, poi lo sposti dove vuoi.</small><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
+  $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;photo=await resize(f);if(photo)$('#pk').innerHTML=`<img src="${photo}" alt="">`};
+  $('#no').onclick=hide;
+  $('#nc').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;nc=b.dataset.k;$('#nc').innerHTML=chipsHtml(nc,'data-k')};
+  $('#ok').onclick=async()=>{
+    const name=$('#nm').value.trim();
+    if(!name&&!photo){$('#nm').focus();return}
+    $('#ok').disabled=true;
+    const r=await run(sb.from('items').insert({name:name||'Senza nome',photo,cat:nc,loc:'global'}).select().single());
+    if(r){items.unshift(r.data);tab='global';render()}
+    hide();
+  };
+}
+
+/* ---- backup ---- */
+$('#exp').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(items.map(({id,name,cat,loc,from_loc,photo,created_at})=>({id,name,cat,loc,from_loc,photo,created_at})))],{type:'application/json'}));
+  a.download='armadio-backup.json';document.body.appendChild(a);a.click();a.remove();
+};
+$('#imp').onclick=()=>$('#impf').click();
+$('#impf').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw new Error('file non valido');
+    const okLoc=['global','cedres','riponne','laundry'],okCat=['','sport','lavoro','sera'];
+    const rows=arr.map(x=>({name:String(x.name||'Senza nome'),photo:x.photo||null,cat:okCat.includes(x.cat)?x.cat:'',
+      loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null}));
+    for(let i=0;i<rows.length;i+=10){const r=await run(sb.from('items').insert(rows.slice(i,i+10)));if(!r)return}
+    await load();toast('Importati '+rows.length+' capi.');
+  }catch(err){toast('Importazione non riuscita: '+err.message)}
+  e.target.value='';
+};
+</script>
+</body>
+</html>
