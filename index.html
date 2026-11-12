@@ -31,7 +31,6 @@ nav .n{opacity:.7;margin-left:4px;font-size:.8rem}
 .meta{padding:8px 10px}.meta b{display:block;font-size:.95rem}.meta span{color:var(--muted);font-size:.8rem}
 .empty{color:var(--muted);text-align:center;padding:50px 24px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-t);border:0;border-radius:999px;padding:15px 22px;font-size:1rem;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-.bar{padding:6px 16px}.bar button{width:100%}
 .btn{border:0;background:var(--accent);color:var(--accent-t);padding:13px;border-radius:12px;font-size:1rem;font-weight:600}
 .btn.alt{background:var(--card);color:var(--text);border:1px solid var(--line)}
 .btn.del{background:transparent;color:#c0392b;border:1px solid var(--line)}
@@ -49,11 +48,17 @@ small{color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:4px 16px}.panel .chips{padding:0}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 13px;border-radius:999px;font-size:.88rem}.chip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
 .sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.sec b{font-size:1.05rem}.sec .btn{padding:9px 14px;font-size:.9rem}
-.tag{display:inline-block;margin-left:6px;font-size:.72rem;color:var(--accent)}
-
+.row2{display:flex;gap:6px}
 .auth{max-width:380px;margin:12vh auto 0;padding:0 20px;display:none}
 .auth h1{margin-bottom:6px}.auth p{color:var(--muted);margin:0 0 16px}.auth input{margin-bottom:10px}
 .top{display:flex;gap:6px;padding:0 16px 6px;flex-wrap:wrap}.top button{border:0;background:none;color:var(--muted);font-size:.82rem;padding:4px 6px;text-decoration:underline}
+#groc{display:none;padding:12px 16px}#groc.show{display:block}
+.addg{display:flex;gap:8px;margin-bottom:12px}.addg .btn{padding:0 18px}
+.g{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.g input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.g span{flex:1;word-break:break-word}.g.done span{text-decoration:line-through;color:var(--muted)}
+.g button{border:0;background:none;color:var(--muted);font-size:1.2rem;padding:4px 8px}
+#gl .sec{margin:14px 0 8px}
 </style>
 </head>
 <body>
@@ -72,6 +77,10 @@ small{color:var(--muted)}
   <nav id="nav"></nav>
   <div id="chips" class="chips"></div>
   <main id="list" class="grid"></main>
+  <section id="groc">
+    <div class="addg"><input type="text" id="gn" placeholder="Aggiungi alla spesa (es. Latte)"><button class="btn" id="ga">＋</button></div>
+    <div id="gl"></div>
+  </section>
   <button class="fab" id="add">＋ Nuovo capo</button>
 </div>
 
@@ -84,16 +93,22 @@ const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
 const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
-let items=[],tab='global',cat='',user=undefined,tt=null;
+let items=[],groc=[],tab='global',cat='',user=undefined,tt=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const pname=id=>(PLACES.find(p=>p.id===id)||{name:id}).name;
+const pname=id=>id==='laundry'?'Cesto':id==='washer'?'Lavatrice':(PLACES.find(p=>p.id===id)||{name:id}).name;
 const cname=id=>(CATS.find(c=>c.id===id)||{name:''}).name;
+const fdate=d=>new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+const now=()=>new Date().toISOString();
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',7000)}
 async function run(p){try{const r=await p;if(r.error){toast('Errore: '+r.error.message);await load();return null}return r}catch(e){toast('Errore di rete: '+e.message);await load();return null}}
 async function load(){
-  try{const {data,error}=await sb.from('items').select('*').order('created_at',{ascending:false});
-    if(error)throw error;items=data||[];render()}catch(e){toast('Impossibile caricare i capi: '+e.message)}
+  try{
+    const a=await sb.from('items').select('*').order('created_at',{ascending:false});
+    if(a.error)throw a.error;items=a.data||[];render();
+    const g=await sb.from('groceries').select('*').order('created_at',{ascending:true});
+    if(g.error)throw g.error;groc=g.data||[];render();
+  }catch(e){toast('Impossibile caricare: '+e.message)}
 }
 async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from('items').update(patch).eq('id',it.id))}
 
@@ -101,28 +116,41 @@ async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from(
 function setUser(u){
   if((u&&u.id)===(user&&user.id))return;
   user=u;$('#auth').style.display=u?'none':'block';$('#app').style.display=u?'block':'none';
-  if(u)setTimeout(load,0);else items=[];
+  if(u)setTimeout(load,0);else{items=[];groc=[]}
 }
 sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
 sb.auth.getSession().then(({data})=>setUser(data.session&&data.session.user));
 $('#login').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)toast('Accesso non riuscito: '+error.message)};
-$('#signup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('#em').value.trim(),password:$('#pw').value});
-  if(error)toast('Registrazione non riuscita: '+error.message);else if(!data.session)toast('Controlla la tua email e conferma l’indirizzo, poi accedi.')};
+$('#signup').onclick=async()=>{
+  const email=$('#em').value.trim(),password=$('#pw').value;
+  if(!email||password.length<6){toast('Inserisci email e password (min. 6 caratteri).');return}
+  const {data,error}=await sb.auth.signUp({email,password});
+  if(error)toast('Registrazione non riuscita: '+error.message);
+  else if(!data.session)toast('Controlla la tua email e conferma l’indirizzo, poi accedi.');
+};
 $('#out').onclick=()=>sb.auth.signOut();
 
 /* ---- interfaccia ---- */
 function chipsHtml(sel,attr){return CATS.map(c=>`<button class="chip ${c.id===sel?'on':''}" ${attr}="${c.id}">${c.name}</button>`).join('')}
 const card=i=>`<button class="item" data-id="${i.id}"><div class="ph">${i.photo?`<img src="${i.photo}" alt="">`:'👕'}</div><div class="meta"><b>${esc(i.name)}</b><span>${i.cat?esc(cname(i.cat)):'&nbsp;'}</span></div></button>`;
 function render(){
-  const tabs=[...PLACES,{id:'laundry',name:'Cesto',icon:'🧼'}];
-  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t.id}" class="${t.id===tab?'on':''}">${t.icon} ${esc(t.name)}<span class="n">${items.filter(i=>i.loc===t.id).length}</span></button>`).join('');
-  $('#chips').innerHTML=tab==='laundry'?'':chipsHtml(cat,'data-c');
+  const tabs=[...PLACES,{id:'laundry',name:'Cesto',icon:'🧼'},{id:'washer',name:'Lavatrice',icon:'🫧'},{id:'spesa',name:'Spesa',icon:'🛒'}];
+  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t.id}" class="${t.id===tab?'on':''}">${t.icon} ${esc(t.name)}<span class="n">${t.id==='spesa'?groc.filter(g=>!g.done).length:items.filter(i=>i.loc===t.id).length}</span></button>`).join('');
+  const sp=tab==='spesa',lw=tab==='laundry'||tab==='washer';
+  $('#groc').classList.toggle('show',sp);
+  $('#list').style.display=sp?'none':'';
+  $('#add').style.display=sp?'none':'';
+  $('#chips').innerHTML=(lw||sp)?'':chipsHtml(cat,'data-c');
+  if(sp){renderGroc();return}
   let h='';
-  if(tab==='laundry'){
-    const l=items.filter(i=>i.loc==='laundry');
+  if(lw){
+    const l=items.filter(i=>i.loc===tab);
     PLACES.forEach(p=>{const g=l.filter(i=>(i.from_loc||'global')===p.id);if(!g.length)return;
-      h+=`<div class="sec"><b>Da ${esc(p.name)} (${g.length})</b><button class="btn" data-empty="${p.id}">Svuota</button></div>`+g.map(card).join('')});
-    if(!h)h='<div class="empty" style="grid-column:1/-1">Il cesto è vuoto.</div>';
+      const b=tab==='laundry'
+        ?`<button class="btn alt" data-empty="${p.id}">Svuota</button><button class="btn" data-towash="${p.id}">🫧 In lavatrice</button>`
+        :`<button class="btn alt" data-tobasket="${p.id}">↩ Cesto</button><button class="btn" data-done="${p.id}">✓ Lavato</button>`;
+      h+=`<div class="sec"><b>Da ${esc(p.name)} (${g.length})</b><span class="row2">${b}</span></div>`+g.map(card).join('')});
+    if(!h)h=`<div class="empty" style="grid-column:1/-1">${tab==='laundry'?'Il cesto è vuoto.':'La lavatrice è vuota.'}</div>`;
   }else{
     const l=items.filter(i=>i.loc===tab&&(!cat||i.cat===cat));
     h=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">Nessun capo qui.</div>';
@@ -132,23 +160,63 @@ function render(){
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render()}};
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;render()}};
 $('#list').onclick=async e=>{
-  const em=e.target.closest('[data-empty]');
-  if(em){const p=em.dataset.empty;const g=items.filter(i=>i.loc==='laundry'&&(i.from_loc||'global')===p);
-    g.forEach(i=>{i.loc=p;i.from_loc=null});render();
-    await run(sb.from('items').update({loc:p,from_loc:null}).in('id',g.map(i=>i.id)));return}
+  const bt=e.target.closest('[data-empty],[data-towash],[data-tobasket],[data-done]');
+  if(bt){
+    const d=bt.dataset;
+    const p=d.empty??d.towash??d.tobasket??d.done;
+    const src=(d.empty!==undefined||d.towash!==undefined)?'laundry':'washer';
+    const g=items.filter(i=>i.loc===src&&(i.from_loc||'global')===p);
+    let patch;
+    if(d.empty!==undefined)patch={loc:p,from_loc:null};
+    else if(d.towash!==undefined)patch={loc:'washer'};
+    else if(d.tobasket!==undefined)patch={loc:'laundry'};
+    else patch={loc:p,from_loc:null,washed_at:now()};
+    g.forEach(i=>Object.assign(i,patch));render();
+    await run(sb.from('items').update(patch).in('id',g.map(i=>i.id)));return}
   const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
 $('#add').onclick=openAdd;
 
+/* ---- lista della spesa ---- */
+function renderGroc(){
+  const open=groc.filter(g=>!g.done),done=groc.filter(g=>g.done);
+  const row=g=>`<div class="g ${g.done?'done':''}"><input type="checkbox" data-gc="${g.id}" ${g.done?'checked':''}><span>${esc(g.name)}</span><button data-gd="${g.id}" aria-label="Elimina">✕</button></div>`;
+  $('#gl').innerHTML=groc.length
+    ?open.map(row).join('')+(done.length?`<div class="sec"><b>Presi (${done.length})</b><button class="btn alt" data-gclear="1">Rimuovi spuntati</button></div>`+done.map(row).join(''):'')
+    :'<div class="empty">La lista è vuota.</div>';
+}
+async function addG(){
+  const n=$('#gn').value.trim();if(!n)return;$('#gn').value='';
+  const r=await run(sb.from('groceries').insert({name:n}).select().single());
+  if(r){groc.push(r.data);render()}
+}
+$('#ga').onclick=addG;
+$('#gn').onkeydown=e=>{if(e.key==='Enter')addG()};
+$('#gl').onclick=async e=>{
+  const c=e.target.closest('[data-gc]'),d=e.target.closest('[data-gd]'),k=e.target.closest('[data-gclear]');
+  if(c){const g=groc.find(x=>x.id===c.dataset.gc);if(!g)return;g.done=!g.done;render();
+    await run(sb.from('groceries').update({done:g.done}).eq('id',g.id))}
+  else if(d){const id=d.dataset.gd;groc=groc.filter(x=>x.id!==id);render();
+    await run(sb.from('groceries').delete().eq('id',id))}
+  else if(k){const ids=groc.filter(x=>x.done).map(x=>x.id);if(!ids.length)return;groc=groc.filter(x=>!x.done);render();
+    await run(sb.from('groceries').delete().in('id',ids))}
+};
+
+/* ---- pannelli ---- */
 function show(h){$('#panel').onclick=null;$('#panel').innerHTML=h;$('#sheet').classList.add('show')}
 function hide(){$('#sheet').classList.remove('show')}
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')hide()};
 
 function openItem(id){
   const it=items.find(i=>i.id===id);if(!it)return;
-  const btns=it.loc==='laundry'
-    ?`<button class="btn" data-a="back">✓ Lavato: rimetti in ${esc(pname(it.from_loc||'global'))}</button>`
-    :`<small>Sposta in:</small><div class="row">`+PLACES.filter(p=>p.id!==it.loc).map(p=>`<button class="btn alt" data-a="mv" data-p="${p.id}">${esc(p.name)}</button>`).join('')+`</div><button class="btn" data-a="wash">🧼 Nel cesto</button>`;
-  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn alt" data-a="edit">✏️ Modifica</button><button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
+  const home=esc(pname(it.from_loc||'global'));
+  let btns;
+  if(it.loc==='laundry')
+    btns=`<button class="btn" data-a="towash">🫧 Metti in lavatrice</button><button class="btn alt" data-a="back">↩ Rimetti in ${home} (senza lavare)</button>`;
+  else if(it.loc==='washer')
+    btns=`<button class="btn" data-a="done">✓ Lavato: rimetti in ${home}</button><button class="btn alt" data-a="basket">↩ Torna nel cesto</button>`;
+  else
+    btns=`<small>Sposta in:</small><div class="row">`+PLACES.filter(p=>p.id!==it.loc).map(p=>`<button class="btn alt" data-a="mv" data-p="${p.id}">${esc(p.name)}</button>`).join('')+`</div><button class="btn" data-a="basket">🧼 Nel cesto</button>`;
+  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>🫧 Ultimo lavaggio: ${it.washed_at?fdate(it.washed_at):'mai registrato'}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn alt" data-a="edit">✏️ Modifica</button><button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
   $('#panel').onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.k!==undefined){hide();await upd(it,{cat:b.dataset.k});return}
@@ -159,7 +227,9 @@ function openItem(id){
     if(a==='edit'){openEdit(it);return}
     hide();
     if(a==='mv')await upd(it,{loc:b.dataset.p,from_loc:null});
-    else if(a==='wash')await upd(it,{from_loc:it.loc,loc:'laundry'});
+    else if(a==='basket')await upd(it,it.loc==='washer'?{loc:'laundry'}:{from_loc:it.loc,loc:'laundry'});
+    else if(a==='towash')await upd(it,{loc:'washer'});
+    else if(a==='done')await upd(it,{loc:it.from_loc||'global',from_loc:null,washed_at:now()});
     else if(a==='back')await upd(it,{loc:it.from_loc||'global',from_loc:null});
   };
 }
@@ -203,7 +273,7 @@ function openEdit(it){
 /* ---- backup ---- */
 $('#exp').onclick=()=>{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(items.map(({id,name,cat,loc,from_loc,photo,created_at})=>({id,name,cat,loc,from_loc,photo,created_at})))],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(items.map(({id,name,cat,loc,from_loc,photo,created_at,washed_at})=>({id,name,cat,loc,from_loc,photo,created_at,washed_at})))],{type:'application/json'}));
   a.download='armadio-backup.json';document.body.appendChild(a);a.click();a.remove();
 };
 $('#imp').onclick=()=>$('#impf').click();
@@ -211,9 +281,9 @@ $('#impf').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
     const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw new Error('file non valido');
-    const okLoc=['global','cedres','riponne','laundry'],okCat=['','sport','lavoro','sera'];
+    const okLoc=['global','cedres','riponne','laundry','washer'],okCat=['','sport','lavoro','sera'];
     const rows=arr.map(x=>({name:String(x.name||'Senza nome'),photo:x.photo||null,cat:okCat.includes(x.cat)?x.cat:'',
-      loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null}));
+      loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
     for(let i=0;i<rows.length;i+=10){const r=await run(sb.from('items').insert(rows.slice(i,i+10)));if(!r)return}
     await load();toast('Importati '+rows.length+' capi.');
   }catch(err){toast('Importazione non riuscita: '+err.message)}
