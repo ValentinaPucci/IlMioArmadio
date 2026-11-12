@@ -139,7 +139,7 @@ $('#list').onclick=async e=>{
   const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
 $('#add').onclick=openAdd;
 
-function show(h){$('#panel').innerHTML=h;$('#sheet').classList.add('show')}
+function show(h){$('#panel').onclick=null;$('#panel').innerHTML=h;$('#sheet').classList.add('show')}
 function hide(){$('#sheet').classList.remove('show')}
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')hide()};
 
@@ -148,7 +148,7 @@ function openItem(id){
   const btns=it.loc==='laundry'
     ?`<button class="btn" data-a="back">✓ Lavato: rimetti in ${esc(pname(it.from_loc||'global'))}</button>`
     :`<small>Sposta in:</small><div class="row">`+PLACES.filter(p=>p.id!==it.loc).map(p=>`<button class="btn alt" data-a="mv" data-p="${p.id}">${esc(p.name)}</button>`).join('')+`</div><button class="btn" data-a="wash">🧼 Nel cesto</button>`;
-  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
+  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn alt" data-a="edit">✏️ Modifica</button><button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
   $('#panel').onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.k!==undefined){hide();await upd(it,{cat:b.dataset.k});return}
@@ -156,6 +156,7 @@ function openItem(id){
     if(a==='del'){
       if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tocca ancora per eliminare';return}
       hide();items=items.filter(x=>x.id!==id);render();await run(sb.from('items').delete().eq('id',id));return}
+    if(a==='edit'){openEdit(it);return}
     hide();
     if(a==='mv')await upd(it,{loc:b.dataset.p,from_loc:null});
     else if(a==='wash')await upd(it,{from_loc:it.loc,loc:'laundry'});
@@ -172,8 +173,8 @@ function resize(file){return new Promise(res=>{
 
 function openAdd(){
   let photo=null,nc='';
-  show(`<h2>Nuovo capo</h2><label class="pick" id="pk"><span>📷 Scatta o scegli una foto</span><input id="f" type="file" accept="image/*" hidden></label><input type="text" id="nm" placeholder="Nome (es. Maglione blu)"><div class="chips" id="nc">${chipsHtml('','data-k')}</div><small>Il capo va nell’armadio globale, poi lo sposti dove vuoi.</small><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
-  $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;photo=await resize(f);if(photo)$('#pk').innerHTML=`<img src="${photo}" alt="">`};
+  show(`<h2>Nuovo capo</h2><label class="pick"><span id="pv">📷 Scatta o scegli una foto</span><input id="f" type="file" accept="image/*" hidden></label><input type="text" id="nm" placeholder="Nome (es. Maglione blu)"><div class="chips" id="nc">${chipsHtml('','data-k')}</div><small>Il capo va nell’armadio globale, poi lo sposti dove vuoi.</small><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
+  $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=await resize(f);if(p){photo=p;$('#pv').innerHTML=`<img src="${p}" alt="">`}};
   $('#no').onclick=hide;
   $('#nc').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;nc=b.dataset.k;$('#nc').innerHTML=chipsHtml(nc,'data-k')};
   $('#ok').onclick=async()=>{
@@ -183,6 +184,19 @@ function openAdd(){
     const r=await run(sb.from('items').insert({name:name||'Senza nome',photo,cat:nc,loc:'global'}).select().single());
     if(r){items.unshift(r.data);tab='global';render()}
     hide();
+  };
+}
+
+function openEdit(it){
+  let photo=it.photo||null;
+  show(`<h2>Modifica capo</h2><label class="pick"><span id="pv">${photo?`<img src="${photo}" alt="">`:'📷 Scatta o scegli una foto'}</span><input id="f" type="file" accept="image/*" hidden></label><small>Tocca la foto per cambiarla.</small><input type="text" id="nm" placeholder="Nome" value="${esc(it.name)}"><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
+  $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=await resize(f);if(p){photo=p;$('#pv').innerHTML=`<img src="${p}" alt="">`}};
+  $('#no').onclick=hide;
+  $('#ok').onclick=async()=>{
+    const patch={name:$('#nm').value.trim()||it.name};
+    if(photo!==it.photo)patch.photo=photo;
+    hide();
+    await upd(it,patch);
   };
 }
 
