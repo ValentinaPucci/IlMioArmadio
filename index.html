@@ -84,7 +84,7 @@ const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
 const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
-let items=[],tab='global',cat='',user=null,tt=null;
+let items=[],tab='global',cat='',user=undefined,tt=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pname=id=>(PLACES.find(p=>p.id===id)||{name:id}).name;
