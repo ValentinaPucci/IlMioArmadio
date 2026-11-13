@@ -18,8 +18,10 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:90px}
-header{padding:18px 16px 8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 16px 8px}
 h1{margin:0;font-size:1.5rem;font-weight:700}
+.gbtn{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);padding:9px 14px;border-radius:999px;font-size:.95rem}
+.gbtn .n{opacity:.7;margin-left:4px;font-size:.8rem}
 nav{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
 nav button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);padding:9px 14px;border-radius:999px;font-size:.95rem}
 nav button.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
@@ -41,6 +43,7 @@ nav .n{opacity:.7;margin-left:4px;font-size:.8rem}
 .panel h2{margin:0;font-size:1.2rem}
 .row{display:flex;gap:8px}.row>*{flex:1}
 input[type=text]{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem}
+input[type=date]{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:.9rem;min-width:0}
 label.pick{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:14px;color:var(--muted);overflow:hidden;cursor:pointer}
 label.pick img{max-height:100%}
 small{color:var(--muted)}
@@ -48,17 +51,19 @@ small{color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:4px 16px}.panel .chips{padding:0}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 13px;border-radius:999px;font-size:.88rem}.chip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
 .sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.sec b{font-size:1.05rem}.sec .btn{padding:9px 14px;font-size:.9rem}
-.row2{display:flex;gap:6px}
+.row2{display:flex;gap:6px;align-items:center}
 .auth{max-width:380px;margin:12vh auto 0;padding:0 20px;display:none}
 .auth h1{margin-bottom:6px}.auth p{color:var(--muted);margin:0 0 16px}.auth input{margin-bottom:10px}
 .top{display:flex;gap:6px;padding:0 16px 6px;flex-wrap:wrap}.top button{border:0;background:none;color:var(--muted);font-size:.82rem;padding:4px 6px;text-decoration:underline}
-#groc{display:none;padding:12px 16px}#groc.show{display:block}
-.addg{display:flex;gap:8px;margin-bottom:12px}.addg .btn{padding:0 18px}
+.addg{display:flex;gap:8px}.addg .btn{padding:0 18px}
 .g{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .g input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .g span{flex:1;word-break:break-word}.g.done span{text-decoration:line-through;color:var(--muted)}
 .g button{border:0;background:none;color:var(--muted);font-size:1.2rem;padding:4px 8px}
 #gl .sec{margin:14px 0 8px}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.linen{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 16px 0;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.linen .btn{padding:9px 14px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -72,17 +77,20 @@ small{color:var(--muted)}
 </div>
 
 <div id="app" style="display:none">
-  <header><h1>👗 Il mio armadio</h1></header>
+  <header><h1>👗 Il mio armadio</h1><button class="gbtn" id="gopen">🛒 Spesa<span class="n" id="gcount"></span></button></header>
   <div class="top"><button id="exp">Esporta backup</button><button id="imp">Importa backup</button><button id="out">Esci</button><input type="file" id="impf" accept="application/json" hidden></div>
   <nav id="nav"></nav>
+  <div id="linen"></div>
   <div id="chips" class="chips"></div>
   <main id="list" class="grid"></main>
-  <section id="groc">
-    <div class="addg"><input type="text" id="gn" placeholder="Aggiungi alla spesa (es. Latte)"><button class="btn" id="ga">＋</button></div>
-    <div id="gl"></div>
-  </section>
   <button class="fab" id="add">＋ Nuovo capo</button>
 </div>
+
+<div class="sheet" id="gsheet"><div class="panel" id="gpanel">
+  <div class="ghead"><h2>🛒 Lista della spesa</h2><button class="btn alt" id="gclose">Chiudi</button></div>
+  <div class="addg"><input type="text" id="gn" placeholder="Aggiungi alla spesa (es. Latte)"><button class="btn" id="ga">＋</button></div>
+  <div id="gl"></div>
+</div></div>
 
 <div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
 
@@ -93,13 +101,16 @@ const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
 const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
-let items=[],groc=[],tab='global',cat='',user=undefined,tt=null;
+let items=[],groc=[],linen={},tab='global',cat='',user=undefined,tt=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pname=id=>id==='laundry'?'Cesto':id==='washer'?'Lavatrice':(PLACES.find(p=>p.id===id)||{name:id}).name;
 const cname=id=>(CATS.find(c=>c.id===id)||{name:''}).name;
 const fdate=d=>new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+const fdateD=d=>new Date(d+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
 const now=()=>new Date().toISOString();
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const daysAgo=d=>Math.round((new Date(today()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',7000)}
 async function run(p){try{const r=await p;if(r.error){toast('Errore: '+r.error.message);await load();return null}return r}catch(e){toast('Errore di rete: '+e.message);await load();return null}}
 async function load(){
@@ -108,6 +119,8 @@ async function load(){
     if(a.error)throw a.error;items=a.data||[];render();
     const g=await sb.from('groceries').select('*').order('created_at',{ascending:true});
     if(g.error)throw g.error;groc=g.data||[];render();
+    const l=await sb.from('linen').select('*');
+    if(l.error)throw l.error;linen={};(l.data||[]).forEach(r=>{linen[r.place]=r.changed_at});render();
   }catch(e){toast('Impossibile caricare: '+e.message)}
 }
 async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from('items').update(patch).eq('id',it.id))}
@@ -116,7 +129,7 @@ async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from(
 function setUser(u){
   if((u&&u.id)===(user&&user.id))return;
   user=u;$('#auth').style.display=u?'none':'block';$('#app').style.display=u?'block':'none';
-  if(u)setTimeout(load,0);else{items=[];groc=[]}
+  if(u)setTimeout(load,0);else{items=[];groc=[];linen={}}
 }
 sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
 sb.auth.getSession().then(({data})=>setUser(data.session&&data.session.user));
@@ -133,15 +146,28 @@ $('#out').onclick=()=>sb.auth.signOut();
 /* ---- interfaccia ---- */
 function chipsHtml(sel,attr){return CATS.map(c=>`<button class="chip ${c.id===sel?'on':''}" ${attr}="${c.id}">${c.name}</button>`).join('')}
 const card=i=>`<button class="item" data-id="${i.id}"><div class="ph">${i.photo?`<img src="${i.photo}" alt="">`:'👕'}</div><div class="meta"><b>${esc(i.name)}</b><span>${i.cat?esc(cname(i.cat)):'&nbsp;'}</span></div></button>`;
+
+function linenHtml(){
+  const d=linen[tab],n=d?daysAgo(d):0;
+  const txt=d?`${fdateD(d)} <small>(${n<=0?'oggi':n===1?'ieri':n+' giorni fa'})</small>`:'<small>mai registrato</small>';
+  return `<div class="linen"><div><small>🛏️ Lenzuola cambiate</small><br><b>${txt}</b></div><div class="row2"><button class="btn" data-lt="${tab}">Oggi</button><input type="date" data-ld="${tab}" value="${d||''}" max="${today()}"></div></div>`;
+}
+async function setLinen(place,date){
+  linen[place]=date;render();
+  await run(sb.from('linen').upsert({place,changed_at:date},{onConflict:'user_id,place'}));
+}
+$('#linen').onclick=e=>{const b=e.target.closest('[data-lt]');if(b)setLinen(b.dataset.lt,today())};
+$('#linen').onchange=e=>{const i=e.target.closest('[data-ld]');if(i&&i.value)setLinen(i.dataset.ld,i.value)};
+
 function render(){
-  const tabs=[...PLACES,{id:'laundry',name:'Cesto',icon:'🧼'},{id:'washer',name:'Lavatrice',icon:'🫧'},{id:'spesa',name:'Spesa',icon:'🛒'}];
-  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t.id}" class="${t.id===tab?'on':''}">${t.icon} ${esc(t.name)}<span class="n">${t.id==='spesa'?groc.filter(g=>!g.done).length:items.filter(i=>i.loc===t.id).length}</span></button>`).join('');
-  const sp=tab==='spesa',lw=tab==='laundry'||tab==='washer';
-  $('#groc').classList.toggle('show',sp);
-  $('#list').style.display=sp?'none':'';
-  $('#add').style.display=sp?'none':'';
-  $('#chips').innerHTML=(lw||sp)?'':chipsHtml(cat,'data-c');
-  if(sp){renderGroc();return}
+  const tabs=[...PLACES,{id:'laundry',name:'Cesto',icon:'🧼'},{id:'washer',name:'Lavatrice',icon:'🫧'}];
+  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t.id}" class="${t.id===tab?'on':''}">${t.icon} ${esc(t.name)}<span class="n">${items.filter(i=>i.loc===t.id).length}</span></button>`).join('');
+  const lw=tab==='laundry'||tab==='washer';
+  $('#linen').innerHTML=(tab==='cedres'||tab==='riponne')?linenHtml():'';
+  $('#chips').innerHTML=lw?'':chipsHtml(cat,'data-c');
+  const open=groc.filter(g=>!g.done).length;
+  $('#gcount').textContent=open?open:'';
+  renderGroc();
   let h='';
   if(lw){
     const l=items.filter(i=>i.loc===tab);
@@ -176,7 +202,10 @@ $('#list').onclick=async e=>{
   const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
 $('#add').onclick=openAdd;
 
-/* ---- lista della spesa ---- */
+/* ---- lista della spesa (pannello dal pulsante in alto) ---- */
+$('#gopen').onclick=()=>$('#gsheet').classList.add('show');
+$('#gclose').onclick=()=>$('#gsheet').classList.remove('show');
+$('#gsheet').onclick=e=>{if(e.target.id==='gsheet')$('#gsheet').classList.remove('show')};
 function renderGroc(){
   const open=groc.filter(g=>!g.done),done=groc.filter(g=>g.done);
   const row=g=>`<div class="g ${g.done?'done':''}"><input type="checkbox" data-gc="${g.id}" ${g.done?'checked':''}><span>${esc(g.name)}</span><button data-gd="${g.id}" aria-label="Elimina">✕</button></div>`;
