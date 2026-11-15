@@ -74,6 +74,14 @@ small{color:var(--muted)}
 .bad{color:#c0392b!important}.warn{color:#d68910!important}
 .g.z{opacity:.5}
 input[type=number]{width:100%;min-width:0;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px}
+.mc.z{opacity:.55}
+.mt{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mt .x{border:0;background:none;color:var(--muted);font-size:1.2rem;padding:4px 8px}
+.mqr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mqr b{min-width:28px;text-align:center}
+.mm{display:flex;flex-direction:column;gap:6px}
+.mm .btn{padding:9px 10px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -314,6 +322,7 @@ function openEdit(it){
 /* ---- calzini, mutande, medicinali ---- */
 const KINDS=[{id:'corti',name:'Calzini corti',ic:'🧦'},{id:'lunghi',name:'Calzini lunghi',ic:'🧦'},{id:'sport',name:'Calzini sport',ic:'🧦'},{id:'mutande',name:'Mutande',ic:'🩲'}];
 const VARS=[{id:'pallino',name:'Pallino',dot:'🔵'},{id:'pallina',name:'Pallina',dot:'🟠'}];
+let sopen=false;
 const sq=(p,k,v,s)=>{const r=stock.find(x=>x.place===p&&x.kind===k&&x.variant===v&&x.state===s);return r?r.qty:0};
 function setQ(ch){
   ch.forEach(([p,k,v,s,q])=>{const r=stock.find(x=>x.place===p&&x.kind===k&&x.variant===v&&x.state===s);if(r)r.qty=q;else stock.push({place:p,kind:k,variant:v,state:s,qty:q})});
@@ -322,19 +331,24 @@ function setQ(ch){
 }
 const skBtn=(p,k,v,n)=>{const V=VARS.find(x=>x.id===v);return `<button class="sk ${n?'':'z'}" data-sp="${p}" data-sk="${k}" data-sv="${v}">${V.dot} ${V.name}<b>${n}</b></button>`};
 function renderStock(){
-  let h='';
-  if(tab==='laundry'||tab==='washer'){
+  const lw=tab==='laundry'||tab==='washer';
+  let inner='',total=0;
+  if(lw){
     PLACES.forEach(p=>{let g='';
       KINDS.forEach(k=>{const c=VARS.map(v=>[v,sq(p.id,k.id,v.id,tab)]).filter(x=>x[1]>0);
+        c.forEach(x=>total+=x[1]);
         if(c.length)g+=`<div class="sg"><small>${k.ic} ${k.name}</small><div class="sr">`+c.map(([v,n])=>skBtn(p.id,k.id,v.id,n)).join('')+`</div></div>`});
-      if(g)h+=`<div class="sbox"><b>Da ${esc(p.name)}</b>${g}</div>`});
+      if(g)inner+=`<b>Da ${esc(p.name)}</b>${g}`});
+    if(!total){$('#stockbox').innerHTML='';return}
   }else{
-    h=`<div class="sbox">`+KINDS.map(k=>`<div class="sg"><small>${k.ic} ${k.name}</small><div class="sr">`+VARS.map(v=>skBtn(tab,k.id,v.id,sq(tab,k.id,v.id,'home'))).join('')+`</div></div>`).join('')
-      +`<button class="btn alt" data-meds="${tab}">💊 Medicinali (${meds.filter(m=>m.place===tab).length})</button></div>`;
+    KINDS.forEach(k=>VARS.forEach(v=>total+=sq(tab,k.id,v.id,'home')));
+    inner=KINDS.map(k=>`<div class="sg"><small>${k.ic} ${k.name}</small><div class="sr">`+VARS.map(v=>skBtn(tab,k.id,v.id,sq(tab,k.id,v.id,'home'))).join('')+`</div></div>`).join('');
   }
-  $('#stockbox').innerHTML=h;
+  const meds_=lw?'':`<button class="btn alt" data-meds="${tab}">💊 Medicinali (${meds.filter(m=>m.place===tab).length})</button>`;
+  $('#stockbox').innerHTML=`<div class="sbox"><div class="row"><button class="btn alt" data-stog="1">🧦 Calzini e mutande (${total}) ${sopen?'▴':'▾'}</button>${meds_}</div>${sopen?inner:''}</div>`;
 }
 $('#stockbox').onclick=e=>{
+  if(e.target.closest('[data-stog]')){sopen=!sopen;renderStock();return}
   const m=e.target.closest('[data-meds]');if(m){openMeds(m.dataset.meds);return}
   const b=e.target.closest('[data-sp]');if(b)openStock(b.dataset.sp,b.dataset.sk,b.dataset.sv)};
 
@@ -374,7 +388,11 @@ function openMeds(p){
     const others=PLACES.filter(x=>x.id!==p);
     $('#ml').innerHTML=l.length?l.map(m=>{
       const n=m.expires?daysAgo(m.expires):-999,cls=n>0?'bad':n>-30?'warn':'';
-      return `<div class="g ${m.qty?'':'z'}" style="flex-wrap:wrap"><span><b>${esc(m.name)}</b><br><small class="${cls}">${m.expires?'Scade: '+fdateD(m.expires)+(n>0?' (scaduto)':''):'Nessuna scadenza'}</small></span><span class="row2"><button class="btn alt" data-mq="${m.id}:-1">−</button><b>${m.qty}</b><button class="btn alt" data-mq="${m.id}:1">＋</button></span><button data-md="${m.id}" aria-label="Elimina">✕</button><div class="sr" style="width:100%"><small>Sposta in:</small>${others.map(o=>`<button class="sk" data-mt="${m.id}:${o.id}">→ ${esc(o.name)}</button>`).join('')}</div></div>`}).join('')
+      return `<div class="mc ${m.qty?'':'z'}">
+        <div class="mt"><div><b>${esc(m.name)}</b><br><small class="${cls}">${m.expires?'Scade: '+fdateD(m.expires)+(n>0?' (scaduto)':''):'Nessuna scadenza'}</small></div><button class="x" data-md="${m.id}" aria-label="Elimina">✕</button></div>
+        <div class="mqr"><small>Quantità</small><span class="row2"><button class="btn alt" data-mq="${m.id}:-1">−</button><b>${m.qty}</b><button class="btn alt" data-mq="${m.id}:1">＋</button></span></div>
+        <div class="mm"><small>Sposta in:</small><div class="row">${others.map(o=>`<button class="btn alt" data-mt="${m.id}:${o.id}">${esc(o.name)}</button>`).join('')}</div></div>
+      </div>`}).join('')
       :'<div class="empty">Nessun medicinale.</div>';
   };
   show(`<div class="ghead"><h2>💊 Medicinali · ${esc(pname(p))}</h2><button class="btn alt" data-x="1">Chiudi</button></div><div id="ml"></div>
