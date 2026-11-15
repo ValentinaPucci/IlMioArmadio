@@ -343,9 +343,12 @@ function openStock(p,k,v){
   const draw=()=>{
     const h=sq(p,k,v,'home'),l=sq(p,k,v,'laundry'),w=sq(p,k,v,'washer');
     const mv=(a,c,t,n,alt)=>`<button class="btn ${alt?'alt':''}" data-mv="${a}>${c}" ${n?'':'disabled'}>${t}</button>`;
+    const tp=PLACES.filter(x=>x.id!==p).map(o=>`<button class="btn alt" data-tp="${o.id}" ${h?'':'disabled'}>${esc(o.name)}</button>`).join('');
     show(`<h2>${K.ic} ${K.name} · ${V.dot} ${V.name}</h2><small>${esc(pname(p))}</small>
       <div class="srow"><span>Armadio: <b>${h}</b></span><span class="row2"><button class="btn alt" data-m="-1" ${h?'':'disabled'}>−</button><button class="btn alt" data-m="1">＋</button></span></div>
       <small>− / ＋ cambia il totale (nuovi acquisti o capi persi).</small>
+      <small>Sposta 1 in un altro armadio:</small>
+      <div class="row">${tp}</div>
       <div class="row">${mv('home','laundry','🧼 Nel cesto',h)}</div>
       <div class="srow"><span>Cesto: <b>${l}</b></span></div>
       <div class="row">${mv('laundry','home','↩ Armadio',l,1)}${mv('laundry','washer','🫧 Lavatrice',l)}</div>
@@ -356,6 +359,8 @@ function openStock(p,k,v){
       const b=e.target.closest('button');if(!b||b.disabled)return;
       if(b.dataset.x){hide();return}
       if(b.dataset.m){const n=sq(p,k,v,'home')+Number(b.dataset.m);if(n<0)return;setQ([[p,k,v,'home',n]]);draw();return}
+      if(b.dataset.tp){const q=b.dataset.tp;if(sq(p,k,v,'home')<1)return;
+        setQ([[p,k,v,'home',sq(p,k,v,'home')-1],[q,k,v,'home',sq(q,k,v,'home')+1]]);draw();return}
       if(b.dataset.mv){const [a,c]=b.dataset.mv.split('>');if(sq(p,k,v,a)<1)return;
         setQ([[p,k,v,a,sq(p,k,v,a)-1],[p,k,v,c,sq(p,k,v,c)+1]]);draw()}
     };
@@ -366,9 +371,10 @@ function openStock(p,k,v){
 function openMeds(p){
   const list=()=>{
     const l=meds.filter(m=>m.place===p);
+    const others=PLACES.filter(x=>x.id!==p);
     $('#ml').innerHTML=l.length?l.map(m=>{
       const n=m.expires?daysAgo(m.expires):-999,cls=n>0?'bad':n>-30?'warn':'';
-      return `<div class="g ${m.qty?'':'z'}"><span><b>${esc(m.name)}</b><br><small class="${cls}">${m.expires?'Scade: '+fdateD(m.expires)+(n>0?' (scaduto)':''):'Nessuna scadenza'}</small></span><span class="row2"><button class="btn alt" data-mq="${m.id}:-1">−</button><b>${m.qty}</b><button class="btn alt" data-mq="${m.id}:1">＋</button></span><button data-md="${m.id}" aria-label="Elimina">✕</button></div>`}).join('')
+      return `<div class="g ${m.qty?'':'z'}" style="flex-wrap:wrap"><span><b>${esc(m.name)}</b><br><small class="${cls}">${m.expires?'Scade: '+fdateD(m.expires)+(n>0?' (scaduto)':''):'Nessuna scadenza'}</small></span><span class="row2"><button class="btn alt" data-mq="${m.id}:-1">−</button><b>${m.qty}</b><button class="btn alt" data-mq="${m.id}:1">＋</button></span><button data-md="${m.id}" aria-label="Elimina">✕</button><div class="sr" style="width:100%"><small>Sposta in:</small>${others.map(o=>`<button class="sk" data-mt="${m.id}:${o.id}">→ ${esc(o.name)}</button>`).join('')}</div></div>`}).join('')
       :'<div class="empty">Nessun medicinale.</div>';
   };
   show(`<div class="ghead"><h2>💊 Medicinali · ${esc(pname(p))}</h2><button class="btn alt" data-x="1">Chiudi</button></div><div id="ml"></div>
@@ -390,6 +396,10 @@ function openMeds(p){
       const [id,d]=b.dataset.mq.split(':'),m=meds.find(x=>x.id===id);if(!m)return;
       m.qty=Math.max(0,m.qty+Number(d));list();render();
       await run(sb.from('meds').update({qty:m.qty}).eq('id',id));return}
+    if(b.dataset.mt){
+      const [id,q]=b.dataset.mt.split(':'),m=meds.find(x=>x.id===id);if(!m)return;
+      m.place=q;list();render();toast('Spostato in '+pname(q)+'.');
+      await run(sb.from('meds').update({place:q}).eq('id',id));return}
     if(b.dataset.md){
       if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Elimina?';return}
       const id=b.dataset.md;meds=meds.filter(x=>x.id!==id);list();render();
