@@ -82,6 +82,8 @@ input[type=number]{width:100%;min-width:0;padding:13px;border-radius:12px;border
 .mqr b{min-width:28px;text-align:center}
 .mm{display:flex;flex-direction:column;gap:6px}
 .mm .btn{padding:9px 10px;font-size:.9rem}
+.tend{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px 18px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;font-size:1.1rem;font-weight:700;margin-top:6px}
+.tend .n{color:var(--muted);font-weight:400;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -120,6 +122,7 @@ const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
 const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
 let items=[],groc=[],linen={},stock=[],meds=[],tab='global',cat='',user=undefined,tt=null;
+const wopen={pallino:false,pallina:false,none:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pname=id=>id==='laundry'?'Cesto':id==='washer'?'Lavatrice':(PLACES.find(p=>p.id===id)||{name:id}).name;
@@ -165,7 +168,10 @@ $('#out').onclick=()=>sb.auth.signOut();
 
 /* ---- interfaccia ---- */
 function chipsHtml(sel,attr){return CATS.map(c=>`<button class="chip ${c.id===sel?'on':''}" ${attr}="${c.id}">${c.name}</button>`).join('')}
-const card=i=>`<button class="item" data-id="${i.id}"><div class="ph">${i.photo?`<img src="${i.photo}" alt="">`:'👕'}</div><div class="meta"><b>${esc(i.name)}</b><span>${i.cat?esc(cname(i.cat)):'&nbsp;'}</span></div></button>`;
+function catChips(sel,attr){return CATS.slice(1).map(c=>`<button class="chip ${sel.includes(c.id)?'on':''}" ${attr}="${c.id}">${c.name}</button>`).join('')}
+function ownChips(sel,attr){return VARS.map(v=>`<button class="chip ${v.id===sel?'on':''}" ${attr}="${v.id}">${v.dot} ${v.name}</button>`).join('')}
+const card=i=>{const V=VARS.find(v=>v.id===i.owner),cs=(i.cats||[]).map(cname).join(' · ');
+  return `<button class="item" data-id="${i.id}"><div class="ph">${i.photo?`<img src="${i.photo}" alt="">`:'👕'}</div><div class="meta"><b>${esc(i.name)}</b><span>${V?V.dot+' ':''}${esc(cs)||'&nbsp;'}</span></div></button>`};
 
 function linenHtml(){
   const d=linen[tab],n=d?daysAgo(d):0;
@@ -198,11 +204,18 @@ function render(){
       h+=`<div class="sec"><b>Da ${esc(p.name)} (${g.length})</b><span class="row2">${b}</span></div>`+g.map(card).join('')});
     if(!h)h=`<div class="empty" style="grid-column:1/-1">${tab==='laundry'?'Il cesto è vuoto.':'La lavatrice è vuota.'}</div>`;
   }else{
-    const l=items.filter(i=>i.loc===tab&&(!cat||i.cat===cat));
-    h=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">Nessun capo qui.</div>';
+    const l=items.filter(i=>i.loc===tab&&(!cat||(i.cats||[]).includes(cat)));
+    h=[...VARS.map(v=>v.id),''].map(o=>{
+      const g=l.filter(i=>(i.owner||'')===o);
+      if(o===''&&!g.length)return '';
+      const V=VARS.find(v=>v.id===o),key=o||'none',isOpen=!!wopen[key];
+      return `<button class="tend" data-w="${key}"><span>${V?V.dot+' '+V.name:'❔ Da assegnare'} <span class="n">(${g.length})</span></span><span>${isOpen?'▴':'▾'}</span></button>`
+        +(isOpen?(g.length?g.map(card).join(''):'<div class="empty" style="grid-column:1/-1;padding:20px">Nessun capo.</div>'):'');
+    }).join('');
   }
   $('#list').innerHTML=h;renderStock();
 }
+
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render()}};
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;render()}};
 $('#list').onclick=async e=>{
@@ -220,6 +233,7 @@ $('#list').onclick=async e=>{
     g.forEach(i=>Object.assign(i,patch));render();
     await run(sb.from('items').update(patch).in('id',g.map(i=>i.id)));return}
   const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
+  const w=e.target.closest('[data-w]');if(w){wopen[w.dataset.w]=!wopen[w.dataset.w];render();return}
 $('#add').onclick=openAdd;
 
 /* ---- lista della spesa (pannello dal pulsante in alto) ---- */
@@ -265,10 +279,13 @@ function openItem(id){
     btns=`<button class="btn" data-a="done">✓ Lavato: rimetti in ${home}</button><button class="btn alt" data-a="basket">↩ Torna nel cesto</button>`;
   else
     btns=`<small>Sposta in:</small><div class="row">`+PLACES.filter(p=>p.id!==it.loc).map(p=>`<button class="btn alt" data-a="mv" data-p="${p.id}">${esc(p.name)}</button>`).join('')+`</div><button class="btn" data-a="basket">🧼 Nel cesto</button>`;
-  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>🫧 Ultimo lavaggio: ${it.washed_at?fdate(it.washed_at):'mai registrato'}</small><small>Categoria:</small><div class="chips">${chipsHtml(it.cat||'','data-k')}</div>${btns}<button class="btn alt" data-a="edit">✏️ Modifica</button><button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
+  show(`${it.photo?`<img src="${it.photo}" alt="">`:''}<h2>${esc(it.name)}</h2><small>Ora in: ${esc(pname(it.loc))}</small><small>🫧 Ultimo lavaggio: ${it.washed_at?fdate(it.washed_at):'mai registrato'}</small><small>Di chi è:</small><div class="chips">${ownChips(it.owner||'','data-o')}</div><small>Categorie (puoi sceglierne più di una):</small><div class="chips">${catChips(it.cats||[],'data-k')}</div>${btns}<button class="btn alt" data-a="edit">✏️ Modifica</button><button class="btn del" data-a="del">Elimina</button><button class="btn alt" data-a="x">Chiudi</button>`);
   $('#panel').onclick=async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.k!==undefined){hide();await upd(it,{cat:b.dataset.k});return}
+    if(b.dataset.k!==undefined){
+      const s=new Set(it.cats||[]);if(s.has(b.dataset.k))s.delete(b.dataset.k);else s.add(b.dataset.k);
+      await upd(it,{cats:[...s]});openItem(id);return}
+    if(b.dataset.o!==undefined){await upd(it,{owner:b.dataset.o});openItem(id);return}
     const a=b.dataset.a;if(!a)return;
     if(a==='del'){
       if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tocca ancora per eliminare';return}
@@ -291,17 +308,19 @@ function resize(file){return new Promise(res=>{
     img.onerror=()=>res(null);img.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(file)})}
 
 function openAdd(){
-  let photo=null,nc='';
-  show(`<h2>Nuovo capo</h2><label class="pick"><span id="pv">📷 Scatta o scegli una foto</span><input id="f" type="file" accept="image/*" hidden></label><input type="text" id="nm" placeholder="Nome (es. Maglione blu)"><div class="chips" id="nc">${chipsHtml('','data-k')}</div><small>Il capo va nell’armadio globale, poi lo sposti dove vuoi.</small><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
+  let photo=null,nc=[],ow='pallino';
+  show(`<h2>Nuovo capo</h2><label class="pick"><span id="pv">📷 Scatta o scegli una foto</span><input id="f" type="file" accept="image/*" hidden></label><input type="text" id="nm" placeholder="Nome (es. Maglione blu)"><small>Di chi è:</small><div class="chips" id="no2">${ownChips(ow,'data-o')}</div><small>Categorie (puoi sceglierne più di una):</small><div class="chips" id="nc">${catChips(nc,'data-k')}</div><small>Il capo va nell’armadio globale, poi lo sposti dove vuoi.</small><button class="btn" id="ok">Salva</button><button class="btn alt" id="no">Annulla</button>`);
   $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=await resize(f);if(p){photo=p;$('#pv').innerHTML=`<img src="${p}" alt="">`}};
   $('#no').onclick=hide;
-  $('#nc').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;nc=b.dataset.k;$('#nc').innerHTML=chipsHtml(nc,'data-k')};
+  $('#no2').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;ow=b.dataset.o;$('#no2').innerHTML=ownChips(ow,'data-o')};
+  $('#nc').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;
+    nc=nc.includes(b.dataset.k)?nc.filter(x=>x!==b.dataset.k):[...nc,b.dataset.k];$('#nc').innerHTML=catChips(nc,'data-k')};
   $('#ok').onclick=async()=>{
     const name=$('#nm').value.trim();
     if(!name&&!photo){$('#nm').focus();return}
     $('#ok').disabled=true;
-    const r=await run(sb.from('items').insert({name:name||'Senza nome',photo,cat:nc,loc:'global'}).select().single());
-    if(r){items.unshift(r.data);tab='global';render()}
+    const r=await run(sb.from('items').insert({name:name||'Senza nome',photo,cats:nc,owner:ow,loc:'global'}).select().single());
+    if(r){items.unshift(r.data);tab='global';wopen[ow]=true;render()}
     hide();
   };
 }
@@ -428,7 +447,7 @@ function openMeds(p){
 /* ---- backup ---- */
 $('#exp').onclick=()=>{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(items.map(({id,name,cat,loc,from_loc,photo,created_at,washed_at})=>({id,name,cat,loc,from_loc,photo,created_at,washed_at})))],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(items.map(({id,name,cat,cats,owner,loc,from_loc,photo,created_at,washed_at})=>({id,name,cat,cats,owner,loc,from_loc,photo,created_at,washed_at})))],{type:'application/json'}));
   a.download='armadio-backup.json';document.body.appendChild(a);a.click();a.remove();
 };
 $('#imp').onclick=()=>$('#impf').click();
@@ -438,7 +457,7 @@ $('#impf').onchange=async e=>{
     const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw new Error('file non valido');
     const okLoc=['global','cedres','riponne','laundry','washer'],okCat=['','sport','lavoro','sera'];
     const rows=arr.map(x=>({name:String(x.name||'Senza nome'),photo:x.photo||null,cat:okCat.includes(x.cat)?x.cat:'',
-      loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
+      owner:['pallino','pallina'].includes(x.owner)?x.owner:null,cats:Array.isArray(x.cats)?x.cats.filter(c=>c&&okCat.includes(c)):(x.cat&&okCat.includes(x.cat)?[x.cat]:[]),loc:okLoc.includes(x.loc)?x.loc:'global',,from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
     for(let i=0;i<rows.length;i+=10){const r=await run(sb.from('items').insert(rows.slice(i,i+10)));if(!r)return}
     await load();toast('Importati '+rows.length+' capi.');
   }catch(err){toast('Importazione non riuscita: '+err.message)}
