@@ -457,7 +457,7 @@ $('#impf').onchange=async e=>{
     const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw new Error('file non valido');
     const okLoc=['global','cedres','riponne','laundry','washer'],okCat=['','sport','lavoro','sera'];
     const rows=arr.map(x=>({name:String(x.name||'Senza nome'),photo:x.photo||null,cat:okCat.includes(x.cat)?x.cat:'',
-      owner:['pallino','pallina'].includes(x.owner)?x.owner:null,cats:Array.isArray(x.cats)?x.cats.filter(c=>c&&okCat.includes(c)):(x.cat&&okCat.includes(x.cat)?[x.cat]:[]),loc:okLoc.includes(x.loc)?x.loc:'global',,from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
+      owner:['pallino','pallina'].includes(x.owner)?x.owner:null,cats:Array.isArray(x.cats)?x.cats.filter(c=>c&&okCat.includes(c)):(x.cat&&okCat.includes(x.cat)?[x.cat]:[]),loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
     for(let i=0;i<rows.length;i+=10){const r=await run(sb.from('items').insert(rows.slice(i,i+10)));if(!r)return}
     await load();toast('Importati '+rows.length+' capi.');
   }catch(err){toast('Importazione non riuscita: '+err.message)}
