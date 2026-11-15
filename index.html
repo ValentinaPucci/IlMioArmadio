@@ -120,7 +120,7 @@ const SB_URL='https://xspnmhrrnlaqljxziecb.supabase.co';
 const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
-const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
+const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'},{id:'casa',name:'Casa'}];
 let items=[],groc=[],linen={},stock=[],meds=[],tab='global',cat='',user=undefined,tt=null;
 const wopen={pallino:false,pallina:false,none:true};
 const $=s=>document.querySelector(s);
@@ -455,7 +455,7 @@ $('#impf').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
     const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw new Error('file non valido');
-    const okLoc=['global','cedres','riponne','laundry','washer'],okCat=['','sport','lavoro','sera'];
+    const okLoc=['global','cedres','riponne','laundry','washer'],okCat=['','sport','lavoro','sera','casa'];
     const rows=arr.map(x=>({name:String(x.name||'Senza nome'),photo:x.photo||null,cat:okCat.includes(x.cat)?x.cat:'',
       owner:['pallino','pallina'].includes(x.owner)?x.owner:null,cats:Array.isArray(x.cats)?x.cats.filter(c=>c&&okCat.includes(c)):(x.cat&&okCat.includes(x.cat)?[x.cat]:[]),loc:okLoc.includes(x.loc)?x.loc:'global',from_loc:x.from_loc||x.from||null,washed_at:x.washed_at||null}));
     for(let i=0;i<rows.length;i+=10){const r=await run(sb.from('items').insert(rows.slice(i,i+10)));if(!r)return}
