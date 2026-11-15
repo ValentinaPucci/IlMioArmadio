@@ -64,6 +64,16 @@ small{color:var(--muted)}
 .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .linen{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 16px 0;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .linen .btn{padding:9px 14px;font-size:.9rem}
+.sbox{margin:8px 16px 0;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:8px}
+.sg small{display:block;margin-bottom:4px}
+.sr{display:flex;gap:6px;flex-wrap:wrap}
+.sk{border:1px solid var(--line);background:var(--bg);color:var(--text);padding:6px 11px;border-radius:999px;font-size:.85rem}
+.sk b{margin-left:4px;color:var(--accent)}.sk.z{opacity:.5}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn:disabled{opacity:.4}
+.bad{color:#c0392b!important}.warn{color:#d68910!important}
+.g.z{opacity:.5}
+input[type=number]{width:100%;min-width:0;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem}
 </style>
 </head>
 <body>
@@ -80,7 +90,7 @@ small{color:var(--muted)}
   <header><h1>👗 Il mio armadio</h1><button class="gbtn" id="gopen">🛒 Spesa<span class="n" id="gcount"></span></button></header>
   <div class="top"><button id="exp">Esporta backup</button><button id="imp">Importa backup</button><button id="out">Esci</button><input type="file" id="impf" accept="application/json" hidden></div>
   <nav id="nav"></nav>
-  <div id="linen"></div>
+  <div id="linen"></div><div id="stockbox"></div>
   <div id="chips" class="chips"></div>
   <main id="list" class="grid"></main>
   <button class="fab" id="add">＋ Nuovo capo</button>
@@ -101,7 +111,7 @@ const SB_KEY='sb_publishable_U80902uZUJGCnKblHYBVYw_Xsm9rqPg';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const PLACES=[{id:'global',name:'Armadio globale',icon:'🧺'},{id:'cedres',name:'Cèdres',icon:'🚪'},{id:'riponne',name:'Riponne',icon:'🚪'}];
 const CATS=[{id:'',name:'Tutti'},{id:'sport',name:'Sport'},{id:'lavoro',name:'Lavoro'},{id:'sera',name:'Sera'}];
-let items=[],groc=[],linen={},tab='global',cat='',user=undefined,tt=null;
+let items=[],groc=[],linen={},stock=[],meds=[],tab='global',cat='',user=undefined,tt=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pname=id=>id==='laundry'?'Cesto':id==='washer'?'Lavatrice':(PLACES.find(p=>p.id===id)||{name:id}).name;
@@ -121,6 +131,8 @@ async function load(){
     if(g.error)throw g.error;groc=g.data||[];render();
     const l=await sb.from('linen').select('*');
     if(l.error)throw l.error;linen={};(l.data||[]).forEach(r=>{linen[r.place]=r.changed_at});render();
+        const s=await sb.from('stock').select('*');if(s.error)throw s.error;stock=s.data||[];
+    const m=await sb.from('meds').select('*').order('expires',{ascending:true});if(m.error)throw m.error;meds=m.data||[];render();
   }catch(e){toast('Impossibile caricare: '+e.message)}
 }
 async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from('items').update(patch).eq('id',it.id))}
@@ -129,7 +141,7 @@ async function upd(it,patch){Object.assign(it,patch);render();await run(sb.from(
 function setUser(u){
   if((u&&u.id)===(user&&user.id))return;
   user=u;$('#auth').style.display=u?'none':'block';$('#app').style.display=u?'block':'none';
-  if(u)setTimeout(load,0);else{items=[];groc=[];linen={}}
+  if(u)setTimeout(load,0);else{items=[];groc=[];linen={};stock=[];meds=[]}
 }
 sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
 sb.auth.getSession().then(({data})=>setUser(data.session&&data.session.user));
@@ -181,7 +193,7 @@ function render(){
     const l=items.filter(i=>i.loc===tab&&(!cat||i.cat===cat));
     h=l.length?l.map(card).join(''):'<div class="empty" style="grid-column:1/-1">Nessun capo qui.</div>';
   }
-  $('#list').innerHTML=h;
+  $('#list').innerHTML=h;renderStock();
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render()}};
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;render()}};
@@ -296,6 +308,92 @@ function openEdit(it){
     if(photo!==it.photo)patch.photo=photo;
     hide();
     await upd(it,patch);
+  };
+}
+
+/* ---- calzini, mutande, medicinali ---- */
+const KINDS=[{id:'corti',name:'Calzini corti',ic:'🧦'},{id:'lunghi',name:'Calzini lunghi',ic:'🧦'},{id:'sport',name:'Calzini sport',ic:'🧦'},{id:'mutande',name:'Mutande',ic:'🩲'}];
+const VARS=[{id:'pallino',name:'Pallino',dot:'🔵'},{id:'pallina',name:'Pallina',dot:'🟠'}];
+const sq=(p,k,v,s)=>{const r=stock.find(x=>x.place===p&&x.kind===k&&x.variant===v&&x.state===s);return r?r.qty:0};
+function setQ(ch){
+  ch.forEach(([p,k,v,s,q])=>{const r=stock.find(x=>x.place===p&&x.kind===k&&x.variant===v&&x.state===s);if(r)r.qty=q;else stock.push({place:p,kind:k,variant:v,state:s,qty:q})});
+  render();
+  return run(sb.from('stock').upsert(ch.map(([place,kind,variant,state,qty])=>({place,kind,variant,state,qty})),{onConflict:'user_id,place,kind,variant,state'}));
+}
+const skBtn=(p,k,v,n)=>{const V=VARS.find(x=>x.id===v);return `<button class="sk ${n?'':'z'}" data-sp="${p}" data-sk="${k}" data-sv="${v}">${V.dot} ${V.name}<b>${n}</b></button>`};
+function renderStock(){
+  let h='';
+  if(tab==='laundry'||tab==='washer'){
+    PLACES.forEach(p=>{let g='';
+      KINDS.forEach(k=>{const c=VARS.map(v=>[v,sq(p.id,k.id,v.id,tab)]).filter(x=>x[1]>0);
+        if(c.length)g+=`<div class="sg"><small>${k.ic} ${k.name}</small><div class="sr">`+c.map(([v,n])=>skBtn(p.id,k.id,v.id,n)).join('')+`</div></div>`});
+      if(g)h+=`<div class="sbox"><b>Da ${esc(p.name)}</b>${g}</div>`});
+  }else{
+    h=`<div class="sbox">`+KINDS.map(k=>`<div class="sg"><small>${k.ic} ${k.name}</small><div class="sr">`+VARS.map(v=>skBtn(tab,k.id,v.id,sq(tab,k.id,v.id,'home'))).join('')+`</div></div>`).join('')
+      +`<button class="btn alt" data-meds="${tab}">💊 Medicinali (${meds.filter(m=>m.place===tab).length})</button></div>`;
+  }
+  $('#stockbox').innerHTML=h;
+}
+$('#stockbox').onclick=e=>{
+  const m=e.target.closest('[data-meds]');if(m){openMeds(m.dataset.meds);return}
+  const b=e.target.closest('[data-sp]');if(b)openStock(b.dataset.sp,b.dataset.sk,b.dataset.sv)};
+
+function openStock(p,k,v){
+  const K=KINDS.find(x=>x.id===k),V=VARS.find(x=>x.id===v);
+  const draw=()=>{
+    const h=sq(p,k,v,'home'),l=sq(p,k,v,'laundry'),w=sq(p,k,v,'washer');
+    const mv=(a,c,t,n,alt)=>`<button class="btn ${alt?'alt':''}" data-mv="${a}>${c}" ${n?'':'disabled'}>${t}</button>`;
+    show(`<h2>${K.ic} ${K.name} · ${V.dot} ${V.name}</h2><small>${esc(pname(p))}</small>
+      <div class="srow"><span>Armadio: <b>${h}</b></span><span class="row2"><button class="btn alt" data-m="-1" ${h?'':'disabled'}>−</button><button class="btn alt" data-m="1">＋</button></span></div>
+      <small>− / ＋ cambia il totale (nuovi acquisti o capi persi).</small>
+      <div class="row">${mv('home','laundry','🧼 Nel cesto',h)}</div>
+      <div class="srow"><span>Cesto: <b>${l}</b></span></div>
+      <div class="row">${mv('laundry','home','↩ Armadio',l,1)}${mv('laundry','washer','🫧 Lavatrice',l)}</div>
+      <div class="srow"><span>Lavatrice: <b>${w}</b></span></div>
+      <div class="row">${mv('washer','laundry','↩ Cesto',w,1)}${mv('washer','home','✓ Lavato',w)}</div>
+      <button class="btn alt" data-x="1">Chiudi</button>`);
+    $('#panel').onclick=e=>{
+      const b=e.target.closest('button');if(!b||b.disabled)return;
+      if(b.dataset.x){hide();return}
+      if(b.dataset.m){const n=sq(p,k,v,'home')+Number(b.dataset.m);if(n<0)return;setQ([[p,k,v,'home',n]]);draw();return}
+      if(b.dataset.mv){const [a,c]=b.dataset.mv.split('>');if(sq(p,k,v,a)<1)return;
+        setQ([[p,k,v,a,sq(p,k,v,a)-1],[p,k,v,c,sq(p,k,v,c)+1]]);draw()}
+    };
+  };
+  draw();
+}
+
+function openMeds(p){
+  const list=()=>{
+    const l=meds.filter(m=>m.place===p);
+    $('#ml').innerHTML=l.length?l.map(m=>{
+      const n=m.expires?daysAgo(m.expires):-999,cls=n>0?'bad':n>-30?'warn':'';
+      return `<div class="g ${m.qty?'':'z'}"><span><b>${esc(m.name)}</b><br><small class="${cls}">${m.expires?'Scade: '+fdateD(m.expires)+(n>0?' (scaduto)':''):'Nessuna scadenza'}</small></span><span class="row2"><button class="btn alt" data-mq="${m.id}:-1">−</button><b>${m.qty}</b><button class="btn alt" data-mq="${m.id}:1">＋</button></span><button data-md="${m.id}" aria-label="Elimina">✕</button></div>`}).join('')
+      :'<div class="empty">Nessun medicinale.</div>';
+  };
+  show(`<div class="ghead"><h2>💊 Medicinali · ${esc(pname(p))}</h2><button class="btn alt" data-x="1">Chiudi</button></div><div id="ml"></div>
+    <input type="text" id="mn" placeholder="Nome (es. Tachipirina)">
+    <div class="row"><input type="number" id="mq" min="0" value="1" inputmode="numeric"><input type="date" id="me"></div>
+    <small>Numero di confezioni/pezzi e scadenza (facoltativa).</small>
+    <button class="btn" data-ma="1">Aggiungi</button>`);
+  list();
+  $('#panel').onclick=async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.x){hide();return}
+    if(b.dataset.ma){
+      const name=$('#mn').value.trim();if(!name){$('#mn').focus();return}
+      const row={place:p,name,qty:Math.max(0,parseInt($('#mq').value)||0),expires:$('#me').value||null};
+      const r=await run(sb.from('meds').insert(row).select().single());
+      if(r){meds.push(r.data);$('#mn').value='';$('#mq').value=1;$('#me').value='';list();render()}
+      return}
+    if(b.dataset.mq){
+      const [id,d]=b.dataset.mq.split(':'),m=meds.find(x=>x.id===id);if(!m)return;
+      m.qty=Math.max(0,m.qty+Number(d));list();render();
+      await run(sb.from('meds').update({qty:m.qty}).eq('id',id));return}
+    if(b.dataset.md){
+      if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Elimina?';return}
+      const id=b.dataset.md;meds=meds.filter(x=>x.id!==id);list();render();
+      await run(sb.from('meds').delete().eq('id',id))}
   };
 }
 
