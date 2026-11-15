@@ -232,8 +232,8 @@ $('#list').onclick=async e=>{
     else patch={loc:p,from_loc:null,washed_at:now()};
     g.forEach(i=>Object.assign(i,patch));render();
     await run(sb.from('items').update(patch).in('id',g.map(i=>i.id)));return}
-  const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
   const w=e.target.closest('[data-w]');if(w){wopen[w.dataset.w]=!wopen[w.dataset.w];render();return}
+  const b=e.target.closest('.item');if(b)openItem(b.dataset.id)};
 $('#add').onclick=openAdd;
 
 /* ---- lista della spesa (pannello dal pulsante in alto) ---- */
